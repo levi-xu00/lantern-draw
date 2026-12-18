@@ -1,0 +1,773 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lantern Draw — Festival Duel</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --ink:#fff7e8; --dim:#cdbfe8; --panel:rgba(24,16,52,.78); --panel2:rgba(38,24,76,.85);
+    --gold:#ffb340; --crimson:#ff5a4e; --jade:#2fd08c; --violet:#9b7bff; --line:rgba(255,205,130,.35);
+  }
+  html,body{ height:100%; }
+  body{
+    font-family: Georgia, 'Times New Roman', serif; color:var(--ink); overflow-x:hidden;
+    background:
+      radial-gradient(1100px 520px at 50% -8%, #3b256e 0%, transparent 60%),
+      radial-gradient(800px 420px at 88% 108%, #5a1f3d 0%, transparent 55%),
+      linear-gradient(180deg,#120a2e 0%,#1d1145 46%,#2a1440 78%,#170c30 100%);
+    min-height:100vh;
+  }
+  #sky{ position:fixed; inset:0; z-index:0; pointer-events:none; }
+  #app{ position:relative; z-index:1; max-width:1180px; margin:0 auto; padding:10px 14px 26px; }
+  button{ font-family:inherit; cursor:pointer; }
+  /* ---------- string lights ---------- */
+  .strings{ position:relative; height:54px; margin:0 -14px; overflow:hidden; pointer-events:none; }
+  .strings svg{ width:100%; height:100%; display:block; }
+  .bulb{ animation: sway 3.6s ease-in-out infinite alternate; transform-origin: top center; }
+  @keyframes sway{ from{ transform:rotate(-2.4deg);} to{ transform:rotate(2.4deg);} }
+  /* ---------- header / scoreboard ---------- */
+  header{ display:flex; align-items:stretch; gap:10px; flex-wrap:wrap; }
+  .brand{ flex:1 1 220px; display:flex; flex-direction:column; justify-content:center; }
+  .brand h1{ font-size:clamp(24px,4vw,38px); letter-spacing:.06em; line-height:1;
+    background:linear-gradient(180deg,#ffe9b0,#ffb340 60%,#ff7a3c); -webkit-background-clip:text; background-clip:text; color:transparent;
+    text-shadow:0 0 26px rgba(255,160,60,.0); filter:drop-shadow(0 2px 10px rgba(255,150,50,.35)); }
+  .brand p{ color:var(--dim); font-size:13px; letter-spacing:.14em; text-transform:uppercase; margin-top:5px; }
+  .score{ flex:0 1 190px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:9px 14px; text-align:center;
+    box-shadow:0 10px 30px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08); }
+  .score .who{ font-size:12px; letter-spacing:.22em; text-transform:uppercase; color:var(--dim); }
+  .score .pts{ font-size:34px; line-height:1.05; font-weight:bold; }
+  .score .sub{ font-size:12.5px; color:var(--gold); min-height:16px; }
+  .score.me .pts{ color:#ffd98a; } .score.foe .pts{ color:#c9b3ff; }
+  .score.done{ opacity:.62; }
+  .night{ flex:0 1 150px; display:flex; flex-direction:column; justify-content:center; align-items:center; gap:3px;
+    background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:8px; }
+  .night b{ font-size:19px; letter-spacing:.05em; }
+  .night span{ font-size:12px; color:var(--dim); }
+  .pips{ display:flex; gap:5px; margin-top:2px; }
+  .pip{ width:11px; height:11px; border-radius:50%; border:1px solid var(--line); background:rgba(255,255,255,.06); }
+  .pip.on{ background:radial-gradient(circle at 40% 35%,#fff3c4,#ffb340); box-shadow:0 0 9px #ffb340; }
+  .iconbtns{ display:flex; gap:8px; align-items:center; }
+  .iconbtn{ width:42px; height:42px; border-radius:12px; border:1px solid var(--line); background:var(--panel); color:var(--ink);
+    font-size:19px; display:grid; place-items:center; }
+  .iconbtn:hover{ background:var(--panel2); }
+  /* ---------- zones ---------- */
+  .zone{ margin-top:12px; background:linear-gradient(180deg,rgba(43,26,84,.72),rgba(24,15,52,.78));
+    border:1px solid var(--line); border-radius:20px; padding:12px 16px 14px;
+    box-shadow:0 16px 40px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.07); position:relative; }
+  .zone h2{ font-size:13px; letter-spacing:.24em; text-transform:uppercase; color:var(--dim); font-weight:normal;
+    display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; }
+  .zone h2 .rackpts{ color:var(--gold); letter-spacing:.04em; text-transform:none; font-size:15px; }
+  .row{ display:flex; gap:10px; align-items:flex-end; min-height:118px; margin-top:8px; flex-wrap:wrap; }
+  .row.center{ justify-content:center; }
+  .empty{ color:rgba(205,191,232,.55); font-style:italic; font-size:15px; padding:34px 8px; width:100%; text-align:center; }
+  /* ---------- cards ---------- */
+  .card{ width:84px; height:118px; border-radius:13px; position:relative; flex:0 0 auto; user-select:none;
+    background:linear-gradient(165deg,#fffaf0,#ffe9c9 70%,#ffd9a3); color:#3a2410;
+    border:2px solid rgba(120,70,20,.45); box-shadow:0 8px 18px rgba(0,0,0,.45), inset 0 0 0 3px rgba(255,255,255,.55);
+    display:flex; flex-direction:column; align-items:center; padding:6px 4px 5px;
+    animation: deal .45s cubic-bezier(.2,1.4,.4,1) both; }
+  @keyframes deal{ from{ transform:translateY(-26px) rotate(-4deg) scale(.8); opacity:0;} to{ transform:none; opacity:1;} }
+  .card .val{ font-size:25px; font-weight:bold; line-height:1; align-self:flex-start; margin-left:5px; }
+  .card .art{ flex:1; display:grid; place-items:center; width:100%; }
+  .card .name{ font-size:10.5px; letter-spacing:.13em; text-transform:uppercase; font-weight:bold; }
+  .card .tag{ font-size:9.5px; color:#7a5a30; text-align:center; line-height:1.15; min-height:11px; }
+  .card.small{ width:66px; height:94px; } .card.small .val{ font-size:20px; } .card.small .name{ font-size:9px; }
+  .card.back{ background:linear-gradient(160deg,#4a2a86,#2a1660 60%,#1d0f47); border-color:rgba(255,205,130,.6); color:#ffd98a;
+    align-items:center; justify-content:center; }
+  .card.back .moonmark{ font-size:34px; filter:drop-shadow(0 0 8px rgba(255,200,90,.8)); }
+  .card.back .name{ color:#e8d5ff; }
+  button.card{ font-family:inherit; text-align:center; transition:transform .16s, box-shadow .16s; }
+  button.card:hover:not(:disabled), button.card:focus-visible:not(:disabled){
+    transform:translateY(-13px) rotate(-1.2deg); box-shadow:0 18px 30px rgba(0,0,0,.5),0 0 0 3px var(--gold),0 0 26px rgba(255,180,64,.65); outline:none; }
+  button.card:disabled{ cursor:default; filter:saturate(.75) brightness(.92); }
+  .card.wind{ background:linear-gradient(165deg,#eaf6ff,#bcd9f2 70%,#93bce0); border-color:#4a7aa8; color:#173a5c; }
+  .card.moon{ background:linear-gradient(165deg,#2c1c5e,#1c1145); border-color:#c9a8ff; color:#ffe9b0; }
+  .card.moon .tag{ color:#cdbfe8; }
+  .card.oil{ background:linear-gradient(165deg,#fff3d6,#ffd98a); }
+  .card.scissors{ background:linear-gradient(165deg,#ffeef4,#ffc9d9); border-color:#b84a6e; color:#5c1730; }
+  .card .key{ position:absolute; top:4px; right:6px; font-size:10px; background:rgba(58,36,16,.85); color:#ffe9b0;
+    border-radius:5px; padding:1px 5px; font-family:ui-monospace,monospace; }
+  .shake{ animation:shake .55s ease-in-out; }
+  @keyframes shake{ 0%,100%{transform:none} 18%{transform:translateX(-9px) rotate(-2deg)} 38%{transform:translateX(8px) rotate(2deg)}
+    58%{transform:translateX(-6px)} 78%{transform:translateX(4px)} }
+  .glowpulse{ animation:glowp 1.1s ease-in-out; }
+  @keyframes glowp{ 0%{filter:brightness(1)} 35%{filter:brightness(1.55) drop-shadow(0 0 18px rgba(255,190,80,.95))} 100%{filter:brightness(1)} }
+  /* ---------- middle table ---------- */
+  .table{ margin-top:12px; display:grid; grid-template-columns:1fr auto 1fr; gap:14px; align-items:stretch; }
+  .panel{ background:var(--panel); border:1px solid var(--line); border-radius:20px; padding:14px 16px;
+    box-shadow:0 16px 40px rgba(0,0,0,.38); }
+  .deckwrap{ display:flex; flex-direction:column; align-items:center; gap:8px; justify-content:center; padding:6px 4px; }
+  .deck{ width:92px; height:128px; border-radius:14px; position:relative; border:2px solid rgba(255,205,130,.75);
+    background:linear-gradient(160deg,#5a349e,#2a1660 65%,#1d0f47); color:#ffd98a; display:grid; place-items:center;
+    box-shadow:5px 5px 0 rgba(20,10,50,.9),10px 10px 0 rgba(20,10,50,.55),0 16px 30px rgba(0,0,0,.5);
+    font-size:40px; transition:transform .15s; }
+  button.deck:hover:not(:disabled){ transform:translateY(-5px) rotate(-1deg); }
+  button.deck:disabled{ opacity:.55; cursor:default; }
+  .deckcount{ font-size:14px; color:var(--dim); } .deckcount b{ color:var(--ink); font-size:17px; }
+  .risk{ width:170px; }
+  .risk .lab{ display:flex; justify-content:space-between; font-size:12px; color:var(--dim); letter-spacing:.08em; }
+  .riskbar{ height:10px; border-radius:6px; background:rgba(255,255,255,.1); overflow:hidden; margin-top:4px; border:1px solid rgba(255,255,255,.14); }
+  .riskfill{ height:100%; border-radius:6px; background:linear-gradient(90deg,#2fd08c,#ffb340 55%,#ff5a4e); transition:width .5s; }
+  .actions{ display:flex; flex-direction:column; gap:10px; justify-content:center; }
+  .bigbtn{ border:none; border-radius:16px; padding:15px 18px; font-size:19px; font-weight:bold; letter-spacing:.03em; color:#3a1c05;
+    background:linear-gradient(180deg,#ffe1a0,#ffb340 55%,#ff8a2a); box-shadow:0 10px 24px rgba(255,140,40,.35), inset 0 1px 0 #fff8;
+    transition:transform .14s, filter .14s; text-align:left; }
+  .bigbtn small{ display:block; font-size:12.5px; font-weight:normal; opacity:.8; margin-top:2px; }
+  .bigbtn:hover:not(:disabled){ transform:translateY(-2px); filter:brightness(1.06); }
+  .bigbtn:disabled{ filter:grayscale(.7) brightness(.65); cursor:default; box-shadow:none; }
+  .bigbtn.bank{ background:linear-gradient(180deg,#b8ffd9,#2fd08c 55%,#159a63); color:#06301d; box-shadow:0 10px 24px rgba(47,208,140,.3), inset 0 1px 0 #fff8; }
+  .hint{ font-size:16.5px; line-height:1.45; min-height:48px; }
+  .hint b{ color:var(--gold); }
+  .log{ margin-top:10px; border-top:1px dashed rgba(255,205,130,.3); padding-top:9px; display:flex; flex-direction:column; gap:4px;
+    font-size:14px; color:var(--dim); min-height:66px; }
+  .log div:first-child{ color:var(--ink); }
+  .kbd{ font-family:ui-monospace,monospace; font-size:11px; background:rgba(255,255,255,.13); border:1px solid rgba(255,255,255,.25);
+    border-bottom-width:2px; border-radius:5px; padding:0 5px; }
+  /* ---------- overlays ---------- */
+  .overlay{ position:fixed; inset:0; z-index:5; display:grid; place-items:center; padding:18px;
+    background:radial-gradient(900px 600px at 50% 30%,rgba(59,37,110,.55),rgba(10,5,28,.86)); backdrop-filter:blur(3px); }
+  .overlay[hidden]{ display:none; }
+  .sheet{ max-width:720px; width:100%; text-align:center; background:linear-gradient(180deg,rgba(48,30,96,.96),rgba(24,15,52,.97));
+    border:1px solid var(--line); border-radius:26px; padding:30px 34px 28px; box-shadow:0 30px 80px rgba(0,0,0,.6);
+    animation:rise .5s cubic-bezier(.2,1.3,.4,1) both; max-height:92vh; overflow:auto; }
+  @keyframes rise{ from{ transform:translateY(30px) scale(.96); opacity:0;} to{ transform:none; opacity:1;} }
+  .sheet .kicker{ letter-spacing:.34em; text-transform:uppercase; font-size:12px; color:var(--gold); }
+  .sheet h1{ font-size:clamp(42px,8vw,72px); line-height:1.02; margin:8px 0 4px;
+    background:linear-gradient(180deg,#fff3c4,#ffb340 58%,#ff7a3c); -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 4px 18px rgba(255,150,50,.4)); }
+  .sheet h2{ font-size:clamp(30px,5vw,44px); margin:6px 0; }
+  .sheet p.lead{ font-size:18px; color:#f3e9ff; line-height:1.5; max-width:560px; margin:8px auto; }
+  .rules{ text-align:left; margin:16px auto 4px; max-width:580px; display:grid; gap:9px; font-size:15.5px; line-height:1.45; color:#e9defc; }
+  .rules div{ background:rgba(255,255,255,.05); border:1px solid rgba(255,205,130,.22); border-radius:13px; padding:10px 14px; }
+  .rules b{ color:var(--gold); }
+  .fan{ display:flex; justify-content:center; margin:14px 0 2px; }
+  .fan .card{ margin:0 -13px; } .fan .card:nth-child(1){ transform:rotate(-11deg) translateY(9px); }
+  .fan .card:nth-child(2){ transform:rotate(-4deg); z-index:2; } .fan .card:nth-child(3){ transform:rotate(4deg); z-index:3; }
+  .fan .card:nth-child(4){ transform:rotate(11deg) translateY(9px); z-index:2; }
+  .cta{ margin-top:20px; display:flex; gap:12px; justify-content:center; flex-wrap:wrap; }
+  .cta .bigbtn{ text-align:center; padding:16px 34px; font-size:21px; }
+  .cta .ghost{ background:transparent; color:var(--ink); border:1px solid var(--line); box-shadow:none; }
+  .cta .ghost.sel{ background:rgba(255,179,64,.18); border-color:var(--gold); color:#ffd98a; }
+  .finalscore{ display:flex; justify-content:center; gap:34px; margin:14px 0 4px; font-size:20px; }
+  .finalscore b{ font-size:46px; display:block; }
+  .stats{ display:flex; justify-content:center; gap:22px; flex-wrap:wrap; color:var(--dim); font-size:14.5px; margin-top:12px; }
+  .stats b{ color:var(--ink); font-size:18px; }
+  .floatpts{ position:fixed; z-index:6; font-size:30px; font-weight:bold; color:#ffd98a; pointer-events:none;
+    text-shadow:0 2px 14px rgba(255,150,40,.8); animation:floatup 1.5s ease-out both; }
+  @keyframes floatup{ from{ transform:translateY(0) scale(.8); opacity:0;} 18%{opacity:1; transform:translateY(-16px) scale(1.12);}
+    to{ transform:translateY(-92px) scale(1); opacity:0;} }
+  footer{ text-align:center; color:rgba(205,191,232,.6); font-size:12.5px; margin-top:16px; letter-spacing:.05em; }
+  @media (max-width:820px){
+    .table{ grid-template-columns:1fr; }
+    .deckwrap{ flex-direction:row; flex-wrap:wrap; }
+    .card{ width:70px; height:100px; } .card.small{ width:56px; height:82px; }
+    .row{ min-height:102px; gap:7px; }
+    .sheet{ padding:22px 18px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<div id="app">
+  <div class="strings" id="strings" aria-hidden="true"></div>
+  <header>
+    <div class="brand"><h1>🏮 Lantern Draw</h1><p>Festival duel · push your luck</p></div>
+    <div class="score me" id="scoreMe"><div class="who">You</div><div class="pts" id="ptsMe">0</div><div class="sub" id="subMe"></div></div>
+    <div class="night"><span>FESTIVAL NIGHT</span><b id="nightLab">1 of 6</b><div class="pips" id="nightPips"></div><span>first to 100 glow</span></div>
+    <div class="score foe" id="scoreFoe"><div class="who">The Keeper</div><div class="pts" id="ptsFoe">0</div><div class="sub" id="subFoe"></div></div>
+    <div class="iconbtns">
+      <button class="iconbtn" id="soundBtn" title="Sound (M)" aria-label="Toggle sound">🔊</button>
+      <button class="iconbtn" id="helpBtn" title="How to play (H)" aria-label="How to play">?</button>
+    </div>
+  </header>
+
+  <section class="zone" id="foeZone">
+    <h2><span>🌙 The Keeper's rack</span><span class="rackpts" id="foeRackPts"></span></h2>
+    <div class="row" id="foeRack"></div>
+    <h2 style="margin-top:8px"><span>Keeper's hand</span><span id="foeHandLab"></span></h2>
+    <div class="row" id="foeHand" style="min-height:94px"></div>
+  </section>
+
+  <div class="table">
+    <div class="panel">
+      <div class="hint" id="hint"></div>
+      <div class="log" id="log"></div>
+    </div>
+    <div class="panel deckwrap">
+      <button class="deck" id="deckBtn" title="Draw blind (D)" aria-label="Draw a card blind from the deck">🏮</button>
+      <div class="deckcount"><b id="deckN">54</b> cards left</div>
+      <div class="risk"><div class="lab"><span>🌬 WIND RISK</span><span id="riskPct">9%</span></div>
+        <div class="riskbar"><div class="riskfill" id="riskFill" style="width:9%"></div></div></div>
+    </div>
+    <div class="panel actions">
+      <button class="bigbtn" id="drawBtn">🎴 Draw blind <span class="kbd">D</span><small>Flip the top card onto your rack — a Wind blows it out!</small></button>
+      <button class="bigbtn bank" id="bankBtn">✨ Bank the glow <span class="kbd">B</span><small id="bankSub">Collect your rack and end your night</small></button>
+    </div>
+  </div>
+
+  <section class="zone" id="meZone">
+    <h2><span>🏮 Your rack</span><span class="rackpts" id="meRackPts"></span></h2>
+    <div class="row" id="meRack"></div>
+    <h2 style="margin-top:8px"><span>Your hand — click a card to play it</span><span>keys <span class="kbd">1</span>–<span class="kbd">4</span></span></h2>
+    <div class="row" id="meHand"></div>
+  </section>
+  <footer>Pairs +3 · three of a colour +4 · a run of three +5 · bigger racks multiply · Oil shields one Wind · Moon boosts the multiplier</footer>
+</div>
+
+<div class="overlay" id="overlay"></div>
+<script>
+'use strict';
+/* ================= Lantern Draw — an original push-your-luck card duel =================
+   You and the Keeper take turns lighting lanterns on your racks over six festival
+   nights. Play a card from your hand (safe), draw blind from the deck (a Wind card
+   blows your whole unbanked rack out), or bank your glow before greed ruins you.
+   Wind played from hand gusts the other rack; paper Scissors snip a lantern away. */
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const SHOT = params.get('shot') || '';
+let seed = (parseInt(params.get('seed') || '0', 10) || ((Math.random() * 1e9) | 0)) >>> 0;
+function rng(){ seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+  t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }
+const ri = n => (rng() * n) | 0;
+const COLORS = [
+  { id:'crimson', name:'Crimson', hex:'#ff5a4e', dark:'#b92c20' },
+  { id:'gold',    name:'Gold',    hex:'#ffb340', dark:'#b96e0a' },
+  { id:'jade',    name:'Jade',    hex:'#2fd08c', dark:'#12875a' },
+  { id:'violet',  name:'Violet',  hex:'#9b7bff', dark:'#5f3fd1' },
+];
+let uid = 1;
+function lantern(color, value){ return { id:uid++, type:'lantern', color, value }; }
+function special(type){ return { id:uid++, type, color:null, value:0 }; }
+function buildDeck(){
+  const d = [];
+  for (const c of COLORS) for (let v = 1; v <= 5; v++) for (let k = 0; k < 2; k++) d.push(lantern(c, v));
+  for (let i = 0; i < 5; i++) d.push(special('wind'));
+  for (let i = 0; i < 3; i++) d.push(special('moon'));
+  for (let i = 0; i < 3; i++) d.push(special('oil'));
+  for (let i = 0; i < 3; i++) d.push(special('scissors'));
+  for (let i = d.length - 1; i > 0; i--){ const j = ri(i + 1); [d[i], d[j]] = [d[j], d[i]]; }
+  return d;
+}
+function newSide(){ return { score:0, hand:[], rack:[], done:false, busted:false, banked:0 }; }
+const G = {
+  deck:[], discard:[], me:newSide(), foe:newSide(), night:1, turn:'me', busy:false,
+  over:false, sharp:false, started:false,
+  stats:{ draws:0, busts:0, bestBank:0, gusts:0, snips:0 },
+  log:[],
+};
+const TARGET = 100, NIGHTS = 6;
+
+/* ---------- scoring ---------- */
+function rackInfo(rack){
+  const lamps = rack.filter(c => c.type === 'lantern');
+  const moons = rack.filter(c => c.type === 'moon').length;
+  const oils  = rack.filter(c => c.type === 'oil').length;
+  let sum = 0; const byVal = {}, byCol = {};
+  for (const c of lamps){ sum += c.value; byVal[c.value] = (byVal[c.value]||0)+1; byCol[c.color.id] = (byCol[c.color.id]||0)+1; }
+  let bonus = 0; const notes = [];
+  for (const v in byVal) if (byVal[v] >= 2){ const b = (byVal[v]-1)*3; bonus += b; notes.push(`pair of ${v}s +${b}`); }
+  for (const c of COLORS){ const n = byCol[c.id]||0; if (n >= 3){ const b = (n-2)*4; bonus += b; notes.push(`${n} ${c.name} +${b}`); } }
+  const vals = [...new Set(lamps.map(c => c.value))].sort((a,b)=>a-b);
+  let run = vals.length ? 1 : 0, best = run;
+  for (let i = 1; i < vals.length; i++){ run = vals[i] === vals[i-1]+1 ? run+1 : 1; best = Math.max(best, run); }
+  if (best >= 3){ const b = (best-2)*5; bonus += b; notes.push(`run of ${best} +${b}`); }
+  const mult = 1 + Math.max(0, lamps.length - 3) * 0.25 + moons * 0.5;
+  const points = Math.round((sum + bonus) * mult);
+  return { lamps:lamps.length, moons, oils, sum, bonus, mult, points, notes };
+}
+function windRisk(){
+  if (!G.deck.length) return 0;
+  const winds = G.deck.filter(c => c.type === 'wind').length;
+  return winds / G.deck.length;
+}
+
+/* ---------- sound (WebAudio, all synthesized) ---------- */
+let AC = null, muted = false, musicTimer = null;
+function audio(){ if (!AC){ try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch(e){} }
+  if (AC && AC.state === 'suspended') AC.resume(); return AC; }
+function tone(freq, t0, dur, type, vol, slideTo){
+  if (muted || !audio()) return;
+  const o = AC.createOscillator(), g = AC.createGain(), t = AC.currentTime + t0;
+  o.type = type || 'sine'; o.frequency.setValueAtTime(freq, t);
+  if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.16, t + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(AC.destination); o.start(t); o.stop(t + dur + 0.05);
+}
+function noiseBurst(dur, vol, freq){
+  if (muted || !audio()) return;
+  const n = AC.sampleRate * dur, buf = AC.createBuffer(1, n, AC.sampleRate), ch = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) ch[i] = (Math.random()*2-1) * (1 - i/n);
+  const src = AC.createBufferSource(); src.buffer = buf;
+  const f = AC.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 700; f.Q.value = 0.7;
+  const g = AC.createGain(); g.gain.value = vol || 0.22;
+  src.connect(f).connect(g).connect(AC.destination); src.start();
+}
+const PENTA = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.7, 1318.5];
+const sfx = {
+  play(){ tone(660, 0, .16, 'triangle', .14); tone(990, .06, .2, 'sine', .1); },
+  draw(n){ tone(PENTA[Math.min(n, 7)], 0, .34, 'sine', .17); tone(PENTA[Math.min(n,7)]*2, .05, .3, 'sine', .06); },
+  wind(){ noiseBurst(.8, .3, 480); tone(320, 0, .7, 'sine', .1, 90); },
+  shield(){ tone(880, 0, .25, 'triangle', .15); tone(1320, .1, .35, 'sine', .12); },
+  gust(){ noiseBurst(.55, .26, 900); },
+  snip(){ noiseBurst(.09, .2, 3200); setTimeout(()=>noiseBurst(.09,.18,3800), 110); },
+  bank(){ [0,2,4,7].forEach((s,i)=>tone(PENTA[s], i*.09, .5, 'triangle', .16)); },
+  bust(){ tone(392,0,.4,'sine',.14,196); tone(262,.18,.6,'sine',.12,131); },
+  turn(){ tone(740, 0, .12, 'sine', .06); },
+  win(){ [0,2,4,5,7,5,7].forEach((s,i)=>tone(PENTA[s], i*.14, .7, 'triangle', .16)); },
+  lose(){ [4,3,2,1,0].forEach((s,i)=>tone(PENTA[s]/2, i*.2, .8, 'sine', .13)); },
+};
+function startMusic(){
+  if (musicTimer) return;
+  const step = () => { if (!muted && G.started && !G.over && rng() < 0.82)
+      tone(PENTA[ri(6)] / 2, 0, 1.6, 'sine', 0.045);
+    musicTimer = setTimeout(step, 900 + rng()*1400); };
+  step();
+}
+
+/* ---------- card art ---------- */
+function lanternSVG(color, size){
+  const s = size || 54;
+  return `<svg width="${s}" height="${s*1.12}" viewBox="0 0 60 68" aria-hidden="true">
+    <line x1="30" y1="0" x2="30" y2="7" stroke="#8a5a20" stroke-width="2.4"/>
+    <rect x="21" y="7" width="18" height="5" rx="2" fill="#8a5a20"/>
+    <ellipse cx="30" cy="33" rx="24" ry="21" fill="${color.hex}"/>
+    <ellipse cx="30" cy="33" rx="24" ry="21" fill="url(#g${color.id})" opacity=".55"/>
+    <defs><radialGradient id="g${color.id}" cx="42%" cy="38%"><stop offset="0%" stop-color="#fff8dc"/><stop offset="100%" stop-color="#fff8dc" stop-opacity="0"/></radialGradient></defs>
+    <path d="M14 20 Q30 27 46 20 M10 33 Q30 40 50 33 M14 46 Q30 53 46 46" stroke="${color.dark}" stroke-width="1.7" fill="none" opacity=".75"/>
+    <path d="M30 12 Q18 33 30 54 Q42 33 30 12" stroke="${color.dark}" stroke-width="1.4" fill="none" opacity=".55"/>
+    <rect x="22" y="53" width="16" height="4.4" rx="2" fill="#8a5a20"/>
+    <path d="M26 58 v7 M30 58 v9 M34 58 v7" stroke="#c0392b" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+}
+const SPECIAL_ART = {
+  wind:     { icon:'🌬️', name:'Wind',     tag:'gust their rack' },
+  moon:     { icon:'🌙',  name:'Moon',     tag:'+0.5× multiplier' },
+  oil:      { icon:'🪔',  name:'Lamp Oil', tag:'shields one Wind' },
+  scissors: { icon:'✂️',  name:'Scissors', tag:'snip a lantern' },
+};
+function cardHTML(c, opts){
+  opts = opts || {};
+  const cls = 'card' + (opts.small ? ' small' : '') + (c.type !== 'lantern' ? ' ' + c.type : '');
+  const key = opts.key ? `<span class="key">${opts.key}</span>` : '';
+  if (c.type === 'lantern'){
+    return `<div class="${cls}" style="box-shadow:0 8px 18px rgba(0,0,0,.45),0 0 18px ${c.color.hex}66,inset 0 0 0 3px rgba(255,255,255,.55)">
+      ${key}<div class="val" style="color:${c.color.dark}">${c.value}</div>
+      <div class="art">${lanternSVG(c.color, opts.small ? 42 : 54)}</div>
+      <div class="name" style="color:${c.color.dark}">${c.color.name} ${c.value}</div><div class="tag">lantern</div></div>`;
+  }
+  const a = SPECIAL_ART[c.type];
+  return `<div class="${cls}">${key}<div class="val">${a.icon}</div>
+    <div class="art" style="font-size:${opts.small ? 34 : 44}px">${a.icon}</div>
+    <div class="name">${a.name}</div><div class="tag">${a.tag}</div></div>`;
+}
+function backHTML(small){
+  return `<div class="card back${small ? ' small' : ''}"><div class="moonmark">🌙</div><div class="name">Lantern Draw</div></div>`;
+}
+function describe(c){
+  return c.type === 'lantern' ? `${c.color.name} ${c.value}` : SPECIAL_ART[c.type].name;
+}
+function say(msg){ G.log.unshift(msg); G.log = G.log.slice(0, 4); }
+
+/* ---------- rendering ---------- */
+function rackLabel(side, who){
+  const info = rackInfo(side.rack);
+  if (side.busted) return '💨 blown out — nothing banked';
+  if (side.done) return `✨ banked ${side.banked} glow`;
+  if (!side.rack.length) return 'rack is dark — light a lantern';
+  const bits = [`${info.lamps} lantern${info.lamps===1?'':'s'}`];
+  if (info.bonus) bits.push('bonus +' + info.bonus);
+  if (info.mult > 1) bits.push('×' + info.mult.toFixed(1).replace(/\.0$/,''));
+  if (info.oils) bits.push('🪔 shielded');
+  return `${bits.join(' · ')} → <b>${info.points} glow</b> if banked`;
+}
+function render(){
+  $('ptsMe').textContent = G.me.score; $('ptsFoe').textContent = G.foe.score;
+  $('subMe').textContent = G.me.done ? (G.me.busted ? 'blown out 💨' : `banked +${G.me.banked}`) :
+    (G.turn === 'me' && G.started && !G.over ? '● your turn' : '');
+  $('subFoe').textContent = G.foe.done ? (G.foe.busted ? 'blown out 💨' : `banked +${G.foe.banked}`) :
+    (G.turn === 'foe' && G.started && !G.over ? '● thinking…' : '');
+  $('scoreMe').classList.toggle('done', G.me.done); $('scoreFoe').classList.toggle('done', G.foe.done);
+  $('nightLab').textContent = `${Math.min(G.night, NIGHTS)} of ${NIGHTS}`;
+  $('nightPips').innerHTML = Array.from({length:NIGHTS}, (_,i)=>`<span class="pip${i < G.night ? ' on' : ''}"></span>`).join('');
+  $('foeRackPts').innerHTML = rackLabel(G.foe, 'foe');
+  $('meRackPts').innerHTML = rackLabel(G.me, 'me');
+  $('foeRack').innerHTML = G.foe.rack.length ? G.foe.rack.map(c => cardHTML(c, {small:true})).join('')
+    : `<div class="empty">${G.foe.done ? 'The Keeper is done for tonight.' : 'The Keeper has lit nothing yet…'}</div>`;
+  $('meRack').innerHTML = G.me.rack.length ? G.me.rack.map(c => cardHTML(c)).join('')
+    : `<div class="empty">${G.me.done ? 'You are done for tonight.' : 'Your rack is dark. Play a card from your hand, or draw blind and dare the wind.'}</div>`;
+  $('foeHand').innerHTML = G.foe.hand.map(() => backHTML(true)).join('') || '<div class="empty">no cards</div>';
+  $('foeHandLab').textContent = `${G.foe.hand.length} cards, face down`;
+  const myTurn = G.started && !G.over && G.turn === 'me' && !G.me.done && !G.busy;
+  $('meHand').innerHTML = G.me.hand.map((c, i) =>
+    `<button class="card${c.type !== 'lantern' ? ' ' + c.type : ''}" data-hand="${i}" ${myTurn ? '' : 'disabled'}
+       title="Play ${describe(c)}">${cardHTML(c, {key:i+1}).replace(/^<div[^>]*>/,'').replace(/<\/div>$/,'')}</button>`).join('')
+    || '<div class="empty">no cards left in hand</div>';
+  document.querySelectorAll('[data-hand]').forEach(b => b.addEventListener('click', () => playFromHand('me', +b.dataset.hand)));
+  $('deckN').textContent = G.deck.length;
+  const risk = Math.round(windRisk() * 100);
+  $('riskPct').textContent = risk + '%'; $('riskFill').style.width = Math.min(100, risk * 3.2) + '%';
+  $('deckBtn').disabled = !myTurn || !G.deck.length;
+  $('drawBtn').disabled = !myTurn || !G.deck.length;
+  const info = rackInfo(G.me.rack);
+  $('bankBtn').disabled = !myTurn || !G.me.rack.length;
+  $('bankSub').textContent = G.me.rack.length
+    ? `Collect ${info.points} glow now${info.notes.length ? ' (' + info.notes.join(', ') + ')' : ''} and end your night`
+    : 'Light at least one lantern first';
+  $('log').innerHTML = G.log.map(m => `<div>${m}</div>`).join('');
+  const hint = $('hint');
+  if (!G.started) hint.innerHTML = 'Welcome to the festival. Press <b>Start the festival</b> to light your first lantern.';
+  else if (G.over) hint.innerHTML = 'The festival is over — see the final glow above.';
+  else if (G.me.done && !G.foe.done) hint.innerHTML = 'You are done for tonight. <b>Watch the Keeper</b> — will greed blow their rack out?';
+  else if (G.turn === 'foe') hint.innerHTML = '🌙 The Keeper is deciding…';
+  else if (!G.me.rack.length) hint.innerHTML = 'Your move: <b>play a hand card</b> (safe), or <b>draw blind</b> for a bigger rack — but a 🌬 Wind blows it all out.';
+  else if (info.oils) hint.innerHTML = `🪔 Your oil shields one Wind. Rack is worth <b>${info.points}</b> — push for a bigger multiplier, or bank it?`;
+  else if (risk >= 16) hint.innerHTML = `🌬 Wind risk is <b>${risk}%</b> and your rack holds <b>${info.points} glow</b>. Banking looks wise… unless you feel lucky.`;
+  else hint.innerHTML = `Rack worth <b>${info.points} glow</b> (×${info.mult.toFixed(1).replace(/\.0$/,'')}). One more lantern grows the multiplier — or bank before the wind finds you.`;
+}
+
+/* ---------- flow ---------- */
+function refill(side){ while (side.hand.length < 4 && G.deck.length) side.hand.push(G.deck.pop()); }
+function startNight(){
+  G.deck = buildDeck(); G.discard = [];
+  for (const s of [G.me, G.foe]){ s.hand = []; s.rack = []; s.done = false; s.busted = false; s.banked = 0; refill(s); }
+  G.turn = G.night % 2 === 1 ? 'me' : 'foe';
+  say(`🏮 Night ${G.night} begins. ${G.turn === 'me' ? 'You light first.' : 'The Keeper lights first.'}`);
+  render();
+  if (G.turn === 'foe') scheduleAI();
+}
+function startGame(sharp){
+  G.sharp = !!sharp; G.me = newSide(); G.foe = newSide(); G.night = 1; G.over = false; G.started = true;
+  G.stats = { draws:0, busts:0, bestBank:0, gusts:0, snips:0 }; G.log = [];
+  hideOverlay(); audio(); startMusic(); startNight();
+}
+function other(who){ return who === 'me' ? 'foe' : 'me'; }
+function sideOf(who){ return who === 'me' ? G.me : G.foe; }
+function nameOf(who){ return who === 'me' ? 'You' : 'The Keeper'; }
+function afterAction(who){
+  render();
+  if (G.me.done && G.foe.done){ G.busy = true; setTimeout(endNight, SHOT ? 0 : 1100); return; }
+  const next = other(who);
+  G.turn = sideOf(next).done ? who : next;
+  render();
+  if (G.turn === 'foe' && !G.foe.done) scheduleAI();
+}
+function scheduleAI(){ G.busy = true; render(); setTimeout(() => { G.busy = false; aiTurn(); }, SHOT ? 0 : 950 + rng()*650); }
+function floatPts(text, anchorId, color){
+  const el = document.createElement('div'); el.className = 'floatpts'; el.textContent = text;
+  if (color) el.style.color = color;
+  const r = $(anchorId).getBoundingClientRect();
+  el.style.left = (r.left + r.width/2 - 40) + 'px'; el.style.top = (r.top + 6) + 'px';
+  document.body.appendChild(el); setTimeout(() => el.remove(), 1550);
+}
+function playFromHand(who, idx){
+  const side = sideOf(who), foe = sideOf(other(who));
+  if (side.done || idx < 0 || idx >= side.hand.length) return;
+  const [card] = side.hand.splice(idx, 1);
+  if (card.type === 'wind'){
+    G.discard.push(card); if (who === 'me') G.stats.gusts++;
+    const oilIdx = foe.rack.findIndex(c => c.type === 'oil');
+    if (oilIdx >= 0){ G.discard.push(foe.rack.splice(oilIdx, 1)[0]);
+      say(`🌬 ${nameOf(who)} gust${who==='me'?'':'s'} — but lamp oil shields the rack!`); sfx.shield(); }
+    else {
+      const lamps = foe.rack.filter(c => c.type === 'lantern').sort((a,b) => b.value - a.value);
+      const blown = lamps.slice(0, Math.ceil(lamps.length / 2));
+      foe.rack = foe.rack.filter(c => !blown.includes(c)); G.discard.push(...blown);
+      say(blown.length ? `🌬 ${nameOf(who)} play${who==='me'?'':'s'} Wind — ${blown.length} lantern${blown.length>1?'s':''} blown off ${who==='me'?"the Keeper's":'your'} rack!`
+                       : `🌬 ${nameOf(who)} play${who==='me'?'':'s'} Wind into the empty night.`);
+      sfx.gust(); $(who === 'me' ? 'foeZone' : 'meZone').classList.add('shake');
+      setTimeout(()=>$(who === 'me' ? 'foeZone' : 'meZone').classList.remove('shake'), 600);
+    }
+  } else if (card.type === 'scissors'){
+    G.discard.push(card); if (who === 'me') G.stats.snips++;
+    const lamps = foe.rack.filter(c => c.type === 'lantern').sort((a,b) => a.value - b.value);
+    if (lamps.length){ const stolen = lamps[0]; foe.rack = foe.rack.filter(c => c !== stolen); side.rack.push(stolen);
+      say(`✂️ ${nameOf(who)} snip${who==='me'?'':'s'} the ${describe(stolen)} lantern ${who==='me'?'from the Keeper':'from your rack'}!`); }
+    else { side.score += 4; say(`✂️ ${nameOf(who)} cut${who==='me'?'':'s'} a paper star: +4 glow.`); }
+    sfx.snip();
+  } else {
+    side.rack.push(card);
+    say(`${card.type === 'moon' ? '🌙' : card.type === 'oil' ? '🪔' : '🏮'} ${nameOf(who)} light${who==='me'?'':'s'} ${describe(card)} from hand.`);
+    sfx.play();
+  }
+  refill(side); afterAction(who);
+}
+function drawBlind(who){
+  const side = sideOf(who);
+  if (side.done || !G.deck.length) return;
+  const card = G.deck.pop();
+  if (who === 'me') G.stats.draws++;
+  if (card.type === 'wind'){
+    G.discard.push(card);
+    const oilIdx = side.rack.findIndex(c => c.type === 'oil');
+    if (oilIdx >= 0){ G.discard.push(side.rack.splice(oilIdx, 1)[0]);
+      say(`🌬 Wind! ${who==='me'?'Your':'The Keeper\'s'} lamp oil burns bright and the rack survives.`); sfx.shield(); }
+    else {
+      const lost = rackInfo(side.rack).points;
+      G.discard.push(...side.rack); side.rack = []; side.done = true; side.busted = true;
+      if (who === 'me') G.stats.busts++;
+      say(`💨 WIND! ${nameOf(who)} drew the wind — ${lost} unbanked glow blown out!`); sfx.wind(); sfx.bust();
+      $(who === 'me' ? 'meZone' : 'foeZone').classList.add('shake');
+      setTimeout(()=>$(who === 'me' ? 'meZone' : 'foeZone').classList.remove('shake'), 600);
+    }
+  } else if (card.type === 'scissors'){
+    side.hand.push(card);
+    say(`✂️ ${nameOf(who)} drew Scissors blind — into ${who==='me'?'your':'the Keeper\'s'} hand it goes.`); sfx.snip();
+  } else {
+    side.rack.push(card);
+    say(`🎴 ${nameOf(who)} drew ${describe(card)} blind — rack now ${rackInfo(side.rack).points} glow.`);
+    sfx.draw(rackInfo(side.rack).lamps);
+    $(who === 'me' ? 'meRack' : 'foeRack').classList.add('glowpulse');
+    setTimeout(()=>$(who === 'me' ? 'meRack' : 'foeRack').classList.remove('glowpulse'), 1150);
+  }
+  afterAction(who);
+}
+function bank(who){
+  const side = sideOf(who);
+  if (side.done || !side.rack.length) return;
+  const pts = rackInfo(side.rack).points;
+  side.score += pts; side.banked = pts; side.done = true;
+  G.discard.push(...side.rack); side.rack = [];
+  if (who === 'me') G.stats.bestBank = Math.max(G.stats.bestBank, pts);
+  say(`✨ ${nameOf(who)} bank${who==='me'?'':'s'} ${pts} glow. Total ${side.score}.`);
+  sfx.bank(); floatPts('+' + pts + ' ✨', who === 'me' ? 'scoreMe' : 'scoreFoe', who === 'me' ? '#ffd98a' : '#c9b3ff');
+  burst(who === 'me' ? 0.3 : 0.72, 0.22);
+  afterAction(who);
+}
+function endNight(){
+  G.busy = false;
+  const lead = G.me.score - G.foe.score;
+  const finished = G.night >= NIGHTS || (Math.max(G.me.score, G.foe.score) >= TARGET && lead !== 0);
+  if (finished){ G.over = true; render(); showFinal(); return; }
+  showNightSummary();
+}
+
+/* ---------- the Keeper AI ---------- */
+function aiTurn(){
+  if (G.over || G.foe.done) return;
+  const me = G.foe, you = G.me;
+  const info = rackInfo(me.rack), yourInfo = rackInfo(you.rack);
+  const risk = windRisk();
+  const behind = you.score - me.score;
+  const bankAt = (G.sharp ? 30 : 26) + (behind > 25 ? 12 : behind > 0 ? 5 : behind < -25 ? -6 : 0)
+                 + (G.night >= NIGHTS ? (behind > 0 ? 16 : -8) : 0);
+  const windIdx = me.hand.findIndex(c => c.type === 'wind');
+  const gustAt = G.sharp ? 22 : 28;
+  if (windIdx >= 0 && !you.done && yourInfo.points >= gustAt && yourInfo.lamps >= 2 && !yourInfo.oils)
+    return playFromHand('foe', windIdx);
+  const snipIdx = me.hand.findIndex(c => c.type === 'scissors');
+  if (snipIdx >= 0 && yourInfo.lamps >= 3 && rng() < 0.8) return playFromHand('foe', snipIdx);
+  if (me.rack.length && info.points >= bankAt) return bank('foe');
+  if (me.rack.length && risk > 0.17 && info.points >= 16 && !info.oils) return bank('foe');
+  // best safe card from hand
+  let bestIdx = -1, bestGain = 2.5;
+  me.hand.forEach((c, i) => {
+    if (c.type === 'wind' || c.type === 'scissors') return;
+    const gain = rackInfo([...me.rack, c]).points - info.points + (c.type === 'oil' ? 3 : 0);
+    if (gain > bestGain){ bestGain = gain; bestIdx = i; }
+  });
+  const wantDraw = !me.rack.length || info.points < bankAt * 0.72;
+  if (bestIdx >= 0 && (rng() < 0.55 || risk > 0.13 || !wantDraw)) return playFromHand('foe', bestIdx);
+  if (G.deck.length && wantDraw && (risk < 0.2 || info.oils || info.points < 10)) return drawBlind('foe');
+  if (bestIdx >= 0) return playFromHand('foe', bestIdx);
+  if (me.rack.length) return bank('foe');
+  if (G.deck.length) return drawBlind('foe');
+  me.done = true; afterAction('foe');
+}
+
+/* ---------- overlays ---------- */
+function showOverlay(html){ const o = $('overlay'); o.innerHTML = `<div class="sheet">${html}</div>`; o.hidden = false; }
+function hideOverlay(){ $('overlay').hidden = true; $('overlay').innerHTML = ''; }
+function fanHTML(){
+  return `<div class="fan">${cardHTML(lantern(COLORS[0],5))}${cardHTML(special('moon'))}${cardHTML(lantern(COLORS[2],4))}${cardHTML(special('wind'))}</div>`;
+}
+function showTitle(){
+  showOverlay(`
+    <div class="kicker">A push-your-luck card duel</div>
+    <h1>Lantern Draw</h1>
+    <p class="lead">Six festival nights against the Keeper. Light lanterns, grow your multiplier —
+      and bank your glow before the wind blows your whole rack out.</p>
+    ${fanHTML()}
+    <div class="rules">
+      <div>🏮 <b>Play from hand</b> (safe) or <b>draw blind</b> from the deck. A blind 🌬 <b>Wind</b> blows out every unbanked lantern.</div>
+      <div>✨ <b>Bank</b> any time to collect. Pairs +3 · three of a colour +4 · a run of three +5 · bigger racks multiply up to ×3 and beyond.</div>
+      <div>🌬 Wind from hand <b>gusts</b> the other rack · ✂️ Scissors <b>snip</b> a lantern away · 🪔 Oil shields one Wind · 🌙 Moon boosts your multiplier.</div>
+      <div>🏆 First to <b>100 glow</b> wins, or lead after night six. The Keeper plays to win — watch their rack, gust it when it grows fat.</div>
+    </div>
+    <div class="cta">
+      <button class="bigbtn" id="startBtn">🏮 Start the festival</button>
+      <button class="bigbtn ghost" id="sharpBtn" title="A greedier, gustier Keeper">Keeper: Cozy</button>
+    </div>
+    <p style="color:var(--dim);font-size:13.5px;margin-top:14px">Mouse or keys <span class="kbd">1</span>–<span class="kbd">4</span> play · <span class="kbd">D</span> draw · <span class="kbd">B</span> bank · <span class="kbd">M</span> sound</p>`);
+  let sharp = false;
+  $('sharpBtn').addEventListener('click', e => { sharp = !sharp;
+    e.currentTarget.textContent = 'Keeper: ' + (sharp ? 'Sharp 🌶' : 'Cozy');
+    e.currentTarget.classList.toggle('sel', sharp); audio(); sfx.play(); });
+  $('startBtn').addEventListener('click', () => startGame(sharp));
+}
+function showHelp(){
+  showOverlay(`<div class="kicker">How to play</div><h2>Light it. Grow it. Bank it.</h2>
+    <div class="rules">
+      <div>🎴 Each turn, do <b>one</b> thing: play a hand card, draw blind, or bank. Then the Keeper moves.</div>
+      <div>🌬 Drawing a Wind blind loses your whole rack — unless 🪔 Oil is lit on it. Playing Wind from hand gusts half the Keeper's lanterns away (their Oil blocks it).</div>
+      <div>✂️ Scissors steal the dimmest lantern from the other rack. Drawn blind, they slip into your hand instead.</div>
+      <div>🔢 Scoring: lantern values + pair/colour/run bonuses, times a multiplier that grows with rack size and 🌙 Moons.</div>
+      <div>🌃 A night ends when both sides have banked or blown out. First to 100 glow, or the lead after six nights, takes the festival.</div>
+    </div>
+    <div class="cta"><button class="bigbtn" id="closeHelp">Back to the festival</button></div>`);
+  $('closeHelp').addEventListener('click', () => { if (G.started && !G.over) hideOverlay(); else showTitle(); });
+}
+function showNightSummary(){
+  const line = s => s.busted ? '💨 blown out' : `✨ banked ${s.banked}`;
+  showOverlay(`<div class="kicker">Night ${G.night} of ${NIGHTS} complete</div>
+    <h2>${G.me.score === G.foe.score ? 'Dead even under the lanterns' : G.me.score > G.foe.score ? 'You lead the festival! 🏮' : 'The Keeper leads… 🌙'}</h2>
+    <div class="finalscore">
+      <div>You<b style="color:#ffd98a">${G.me.score}</b>${line(G.me)}</div>
+      <div>Keeper<b style="color:#c9b3ff">${G.foe.score}</b>${line(G.foe)}</div>
+    </div>
+    <p class="lead">${G.night >= NIGHTS - 1 ? 'One night left — bank bold, gust fatter racks.' :
+      `First to ${TARGET} glow takes it. ${Math.abs(G.me.score-G.foe.score)} glow between you.`}</p>
+    <div class="cta"><button class="bigbtn" id="nextNight">🌃 Light night ${G.night + 1}</button></div>`);
+  $('nextNight').addEventListener('click', () => { G.night++; hideOverlay(); startNight(); });
+}
+function showFinal(){
+  const won = G.me.score > G.foe.score, tied = G.me.score === G.foe.score;
+  if (won){ sfx.win(); for (let i = 0; i < 5; i++) setTimeout(() => burst(0.2 + rng()*0.6, 0.25 + rng()*0.3), i*220); }
+  else sfx.lose();
+  showOverlay(`<div class="kicker">${won ? '🏆 Festival champion' : tied ? '🤝 A shared festival' : '🌙 The Keeper keeps the flame'}</div>
+    <h2>${won ? 'You win the Lantern Festival!' : tied ? 'Honours even, lanterns shared.' : 'The wind had other plans…'}</h2>
+    ${fanHTML()}
+    <div class="finalscore">
+      <div>You<b style="color:#ffd98a">${G.me.score}</b>glow</div>
+      <div>Keeper<b style="color:#c9b3ff">${G.foe.score}</b>glow</div>
+    </div>
+    <div class="stats">
+      <span>blind draws <b>${G.stats.draws}</b></span><span>best bank <b>${G.stats.bestBank}</b></span>
+      <span>gusts <b>${G.stats.gusts}</b></span><span>snips <b>${G.stats.snips}</b></span>
+      <span>blown out <b>${G.stats.busts}×</b></span>
+    </div>
+    <p class="lead">${won ? 'Every lantern you banked still burns. The Keeper bows and pours the tea.'
+      : 'Bank a little earlier, gust a little meaner — the next festival is yours.'}</p>
+    <div class="cta"><button class="bigbtn" id="againBtn">🏮 Play again</button>
+    <button class="bigbtn ghost" id="sharpAgain">${G.sharp ? 'Rematch: Cozy Keeper' : 'Rematch: Sharp Keeper 🌶'}</button></div>`);
+  $('againBtn').addEventListener('click', () => startGame(G.sharp));
+  $('sharpAgain').addEventListener('click', () => startGame(!G.sharp));
+}
+
+/* ---------- sky: stars, drifting lanterns, bursts ---------- */
+const sky = $('sky'), sctx = sky.getContext('2d');
+let stars = [], drifters = [], sparks = [];
+function sizeSky(){
+  sky.width = innerWidth; sky.height = innerHeight;
+  stars = Array.from({length:130}, () => ({ x:rng()*sky.width, y:rng()*sky.height*0.75, r:rng()*1.5+0.4, p:rng()*6.28 }));
+  drifters = Array.from({length:9}, () => ({ x:rng()*sky.width, y:sky.height*(0.25+rng()*0.7),
+    s:7+rng()*13, v:0.12+rng()*0.3, sway:rng()*6.28, hue:['#ffb340','#ff5a4e','#2fd08c','#9b7bff'][(rng()*4)|0] }));
+}
+function burst(fx, fy){
+  for (let i = 0; i < 46; i++){ const a = rng()*6.28, v = 1.4+rng()*3.6;
+    sparks.push({ x:innerWidth*fx, y:innerHeight*fy, vx:Math.cos(a)*v, vy:Math.sin(a)*v-1.6, life:1,
+      hue:['#ffd98a','#ffb340','#ff7a3c','#2fd08c','#fff3c4'][(rng()*5)|0] }); }
+}
+let tick = 0;
+function drawSky(){
+  tick += 0.016; sctx.clearRect(0, 0, sky.width, sky.height);
+  for (const s of stars){ sctx.globalAlpha = 0.35 + 0.4*Math.abs(Math.sin(tick + s.p));
+    sctx.fillStyle = '#fff6dd'; sctx.beginPath(); sctx.arc(s.x, s.y, s.r, 0, 6.29); sctx.fill(); }
+  sctx.globalAlpha = 1;
+  // moon
+  const mx = sky.width*0.88, my = 86;
+  const mg = sctx.createRadialGradient(mx, my, 6, mx, my, 74);
+  mg.addColorStop(0, 'rgba(255,240,200,.95)'); mg.addColorStop(0.35, 'rgba(255,230,170,.5)'); mg.addColorStop(1, 'rgba(255,230,170,0)');
+  sctx.fillStyle = mg; sctx.beginPath(); sctx.arc(mx, my, 74, 0, 6.29); sctx.fill();
+  sctx.fillStyle = '#fff3c4'; sctx.beginPath(); sctx.arc(mx, my, 27, 0, 6.29); sctx.fill();
+  sctx.fillStyle = 'rgba(230,205,150,.55)';
+  sctx.beginPath(); sctx.arc(mx-9, my-6, 5, 0, 6.29); sctx.arc(mx+8, my+10, 4, 0, 6.29); sctx.fill();
+  for (const d of drifters){
+    d.y -= d.v; d.x += Math.sin(tick*0.7 + d.sway)*0.35;
+    if (d.y < -40){ d.y = sky.height + 40; d.x = rng()*sky.width; }
+    const g = sctx.createRadialGradient(d.x, d.y, 1, d.x, d.y, d.s*2.6);
+    g.addColorStop(0, d.hue + 'cc'); g.addColorStop(1, d.hue + '00');
+    sctx.fillStyle = g; sctx.beginPath(); sctx.arc(d.x, d.y, d.s*2.6, 0, 6.29); sctx.fill();
+    sctx.fillStyle = d.hue; sctx.beginPath(); sctx.ellipse(d.x, d.y, d.s*0.72, d.s, 0, 0, 6.29); sctx.fill();
+    sctx.fillStyle = 'rgba(255,248,220,.9)'; sctx.beginPath(); sctx.ellipse(d.x, d.y, d.s*0.34, d.s*0.52, 0, 0, 6.29); sctx.fill();
+  }
+  sparks = sparks.filter(p => p.life > 0);
+  for (const p of sparks){ p.x += p.vx; p.y += p.vy; p.vy += 0.055; p.life -= 0.016;
+    sctx.globalAlpha = Math.max(0, p.life); sctx.fillStyle = p.hue;
+    sctx.beginPath(); sctx.arc(p.x, p.y, 2.6, 0, 6.29); sctx.fill(); }
+  sctx.globalAlpha = 1;
+  requestAnimationFrame(drawSky);
+}
+function drawStrings(){
+  const cols = ['#ff5a4e','#ffb340','#2fd08c','#9b7bff','#ffd98a'];
+  let bulbs = '';
+  for (let row = 0; row < 2; row++){
+    const y0 = row * 16 - 4, sag = 30 + row * 8;
+    bulbs += `<path d="M-20 ${y0} Q 590 ${y0 + sag*2} 1200 ${y0}" stroke="rgba(255,220,160,.4)" stroke-width="1.6" fill="none"/>`;
+    for (let i = 0; i < 17; i++){
+      const t = i / 16, x = -10 + t * 1200;
+      const y = (1-t)*(1-t)*y0 + 2*(1-t)*t*(y0+sag*2) + t*t*y0;
+      const c = cols[(i + row*2) % cols.length];
+      bulbs += `<g class="bulb" style="animation-delay:${(i*0.23+row).toFixed(2)}s">
+        <line x1="${x}" y1="${y}" x2="${x}" y2="${y+7}" stroke="rgba(255,220,160,.6)" stroke-width="1.4"/>
+        <ellipse cx="${x}" cy="${y+15}" rx="6.4" ry="8.4" fill="${c}"/>
+        <ellipse cx="${x}" cy="${y+15}" rx="2.8" ry="4.6" fill="#fff8dc" opacity=".9"/></g>`;
+    }
+  }
+  $('strings').innerHTML = `<svg viewBox="0 0 1180 54" preserveAspectRatio="none">${bulbs}</svg>`;
+}
+
+/* ---------- input ---------- */
+$('drawBtn').addEventListener('click', () => { audio(); if (G.turn === 'me' && !G.busy) drawBlind('me'); });
+$('deckBtn').addEventListener('click', () => { audio(); if (G.turn === 'me' && !G.busy) drawBlind('me'); });
+$('bankBtn').addEventListener('click', () => { audio(); if (G.turn === 'me' && !G.busy) bank('me'); });
+$('helpBtn').addEventListener('click', () => { audio(); showHelp(); });
+$('soundBtn').addEventListener('click', toggleSound);
+function toggleSound(){ muted = !muted; $('soundBtn').textContent = muted ? '🔇' : '🔊'; if (!muted){ audio(); sfx.play(); } }
+document.addEventListener('keydown', e => {
+  if (e.key === 'm' || e.key === 'M') return toggleSound();
+  if (e.key === 'h' || e.key === 'H') return showHelp();
+  if (!$('overlay').hidden){
+    if (e.key === 'Enter'){ const b = document.querySelector('.sheet .bigbtn'); if (b) b.click(); }
+    return;
+  }
+  if (G.turn !== 'me' || G.busy || G.over) return;
+  audio();
+  if (e.key >= '1' && e.key <= '9') playFromHand('me', +e.key - 1);
+  else if (e.key === 'd' || e.key === 'D') drawBlind('me');
+  else if (e.key === 'b' || e.key === 'B') bank('me');
+});
+addEventListener('resize', sizeSky);
+
+/* ---------- screenshot presets (real renders of this page) ---------- */
+function preset(state){
+  G.started = true; G.deck = buildDeck();
+  G.me.score = 46; G.foe.score = 39; G.night = 3;
+  G.me.hand = [lantern(COLORS[1],5), special('wind'), lantern(COLORS[2],3), special('scissors')];
+  G.foe.hand = [lantern(COLORS[0],2), lantern(COLORS[3],4), special('oil'), lantern(COLORS[1],1)];
+  G.me.rack = [lantern(COLORS[0],4), lantern(COLORS[0],4), lantern(COLORS[1],5), special('oil')];
+  G.foe.rack = [lantern(COLORS[3],3), lantern(COLORS[3],4), lantern(COLORS[2],5), special('moon')];
+  G.log = ['🎴 You drew Gold 5 blind — rack now 23 glow.',
+           '🌙 The Keeper lights Moon from hand.',
+           '🏮 You light Crimson 4 from hand.'];
+  G.turn = 'me';
+  if (state === 'bank'){
+    G.me.rack.push(lantern(COLORS[0],3), lantern(COLORS[1],2));
+    G.log = ['✨ Rack of five lanterns: pair, colour and run bonuses — a dream rack — bank it!',
+             '🌬 Wind risk is climbing as the deck thins.'];
+  }
+  render();
+  if (state === 'end'){
+    G.me.score = 112; G.foe.score = 87; G.over = true; G.night = 5;
+    G.stats = { draws:14, busts:1, bestBank:38, gusts:2, snips:1 };
+    render(); showFinal();
+  }
+}
+sizeSky(); drawStrings(); drawSky();
+if (SHOT === 'start'){ preset('play'); showTitle(); }
+else if (SHOT === 'play' || SHOT === 'bank' || SHOT === 'end') preset(SHOT);
+else { G.deck = buildDeck(); refill(G.me); refill(G.foe); render(); showTitle(); }
+</script>
+</body>
+</html>
