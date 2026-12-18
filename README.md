@@ -6,7 +6,7 @@ A complete, original push-your-luck card duel in one static page (`game/index.ht
 
 Six festival nights against **the Keeper**. Each turn you do one thing:
 
-- 🏮 **Play a card from your hand** — safe, and your hand refills
+- 🏮 **Play a card from your hand** — safe, but your four hand cards do not refill until the next night
 - 🎴 **Draw blind** from the deck — grow your rack and its multiplier, but a 🌬 **Wind** blows every unbanked lantern out
 - ✨ **Bank the glow** — collect your rack and end your night before greed ruins you
 
